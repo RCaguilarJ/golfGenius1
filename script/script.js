@@ -1,7 +1,34 @@
 document.addEventListener('DOMContentLoaded', () => {
+  // Pobla el selector de rondas y muestra la más reciente por defecto
+  function loadRounds() {
+    roundSelect.innerHTML = '';
+    rounds.forEach(round => {
+      const option = document.createElement('option');
+      option.value = round.id;
+      option.textContent = `${round.name} (${round.date})`;
+      roundSelect.appendChild(option);
+    });
+    // Selecciona la más reciente
+    roundSelect.value = selectedRoundId;
+    renderLeaderboard(selectedRoundId);
+  }
   const list = document.getElementById('leaderboard-list');
   const loader = document.getElementById('loader');
   const snackbar = document.getElementById('snackbar');
+
+  // NUEVO: Elementos del selector y botón
+  const roundSelect = document.getElementById('round-select');
+  const viewResultsBtn = document.getElementById('view-results-btn');
+
+  // Rondas y endpoints
+  // Usar solo el endpoint local PHP
+  const proxyEndpoint = 'api/api_proxy.php';
+  let rounds = [
+    { id: '10733997704590933397', name: 'Round 1', date: '2024-10-17' },
+    { id: '10733997711201156502', name: 'Round 2', date: '2024-10-18' },
+    { id: '10733997716737637783', name: 'Round 3', date: '2024-10-19' }
+  ];
+  let selectedRoundId = rounds[rounds.length - 1].id;
 
   function showLoader() {
     loader.style.display = 'block';
@@ -28,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 3000);
   }
 
-  function renderLeaderboard() {
+  async function renderLeaderboard(roundId) {
     const start = Date.now();
     showLoader();
 
@@ -39,32 +66,31 @@ document.addEventListener('DOMContentLoaded', () => {
       if (name && score) previousScores[name] = score;
     });
 
-    fetch('api/api_proxy.php')
+    fetch(proxyEndpoint)
       .then(response => response.json())
       .then(data => {
         const results = data.results;
-        const roster = data.roster;
+        const photoMap = data.roster;
         list.innerHTML = '';
 
         results.forEach(player => {
+          const cardId = String(player.member_card_id);
           const [lastName = '', firstName = ''] = player.name.split(', ');
           const displayName = `${firstName.charAt(0)}. ${lastName}`.toUpperCase();
-          const cardId = player.member_card_id;
-
-          const photoURL = roster[cardId] && roster[cardId].startsWith('http')
-            ? roster[cardId]
+          const photoURL = photoMap[cardId]
+            ? photoMap[cardId]
             : `https://ui-avatars.com/api/?name=${encodeURIComponent(player.name)}&background=random&rounded=true&size=56`;
-
-          const lastRound = player.rounds[player.rounds.length - 1] || {};
-          const thru = lastRound.thru || '-';
+          let roundData = player.rounds.find(r => r.id == roundId);
+          if (!roundData) roundData = player.rounds[player.rounds.length - 1] || {};
+          const thru = roundData.thru || '-';
+          const score = roundData.score || player.score || '-';
 
           let scoreClass = 'even';
-          if (player.score.startsWith('-')) scoreClass = 'negative';
-          else if (player.score.startsWith('+')) scoreClass = 'positive';
+          if (score.startsWith('-')) scoreClass = 'negative';
+          else if (score.startsWith('+')) scoreClass = 'positive';
 
           const card = document.createElement('div');
           card.className = 'leaderboard-card';
-          // Detecta si es móvil por ancho de ventana
           const isMobile = window.innerWidth < 400;
           card.innerHTML = `
             <div class="card-content">
@@ -72,35 +98,44 @@ document.addEventListener('DOMContentLoaded', () => {
               <img src="${photoURL}" class="leaderboard-img" alt="Foto de ${displayName}">
               <div class="name">${displayName}</div>
               ${isMobile
-                ? `<div class="score-and-thru"><span class="score ${scoreClass}">${player.score}</span><span class="thru">Thru ${thru}</span></div>`
-                : `<span class="score ${scoreClass}">${player.score}</span><span class="thru">Thru ${thru}</span>`}
+                ? `<div class="score-and-thru"><span class="score ${scoreClass}">${score}</span><span class="thru">Thru ${thru}</span></div>`
+                : `<span class="score ${scoreClass}">${score}</span><span class="thru">Thru ${thru}</span>`}
             </div>
           `;
 
           list.appendChild(card);
 
           const oldScore = previousScores[displayName];
-          if (oldScore && oldScore !== player.score) {
+          if (oldScore && oldScore !== score) {
             const el = card.querySelector('.score');
             el.style.transform = 'scale(1.3)';
             setTimeout(() => { el.style.transform = 'scale(1)' }, 3000);
           }
         });
-
-        const elapsed = Date.now() - start;
-  hideLoader();
-  const now = new Date();
-  showSnackbar(`Leaderboard updated - ${formatHour(now)}`);
+        hideLoader();
       })
       .catch(error => {
         hideLoader();
-  console.error('Error loading leaderboard:', error);
-  showSnackbar('Error updating leaderboard');
+        console.error('Error loading leaderboard:', error);
+        showSnackbar('Error updating leaderboard');
       });
   }
 
-  renderLeaderboard();
-  setInterval(renderLeaderboard, 60000);
+  // Evento del botón
+  viewResultsBtn.addEventListener('click', () => {
+    selectedRoundId = roundSelect.value;
+    renderLeaderboard(selectedRoundId);
+  });
+
+  // Inicializar
+  loadRounds();
+  // Render por defecto (última ronda)
+  setTimeout(() => {
+    renderLeaderboard(selectedRoundId);
+  }, 500);
+  setInterval(() => {
+    renderLeaderboard(selectedRoundId);
+  }, 60000);
   window.addEventListener('resize', () => {
     // Solo reorganiza la estructura visual sin recargar datos
     document.querySelectorAll('.leaderboard-card').forEach(card => {

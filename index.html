@@ -7,12 +7,17 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
+
+
   <main class="leaderboard-container">
+    <div class="round-selector-container">
+      <label for="round-select" class="round-label">Select round:</label>
+      <select id="round-select" class="round-select"></select>
+      <button id="view-results-btn" class="view-results-btn">View Results</button>
+    </div>
     <div id="loader"></div>
     <div id="snackbar">Leaderboard actualizado</div>
-    <div id="leaderboard-list" class="leaderboard-list">
-      
-    </div>
+    <div id="leaderboard-list" class="leaderboard-list"></div>
   </main>
   <script src="script/script.js"></script>
 </body>
